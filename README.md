@@ -31,3 +31,9 @@ Open the link on both phones, sign in with Google, and add the page to your home
 - `firestore.rules` holds the database rules you paste into Firebase.
 
 The free Firebase plan (Spark) includes a daily allowance of reads and writes far beyond what two people use.
+
+## Install it on your phone
+- **iPhone (Safari):** open the link, tap **Share**, then **Add to Home Screen**.
+- **Android (Chrome):** open the link, tap the **⋮** menu, then **Install app** (or **Add to home screen**).
+
+It then opens full screen from its own heart icon, with a bottom tab bar, and the app itself loads even without signal.

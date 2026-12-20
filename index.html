@@ -2,16 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Our expenses</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
-<meta name="theme-color" content="#2b59c3">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121318" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Expenses">
 <script>
 /* Bridge: the app asks for "db"/"downloads"; firebase.js answers once you're signed in. */
 (()=>{let ok;const ready=new Promise(r=>ok=r);window.__setBackend=ok;window.claude={use:n=>ready.then(b=>b(n))}})();
 </script>
 <script type="module" src="firebase.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -213,6 +220,33 @@ dialog h3{font-size:20px;margin-bottom:8px}
 .gcard h2{font-size:32px}
 .gcard .btn{width:100%}
 footer .lnk{font-size:13px;min-height:auto}
+.tabbar{display:none}
+@media(max-width:700px){
+ body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ header{padding-top:calc(14px + env(safe-area-inset-top))}
+ .wrap{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+ header h1{font-size:24px}
+ .monthnav b{min-width:8em}
+ body[data-tab] .hero,body[data-tab] #add,body[data-tab] #overview,body[data-tab] #history,body[data-tab] details.set,body[data-tab] .monthnav{display:none}
+ body[data-tab=add] #add,body[data-tab=overview] .hero,body[data-tab=overview] #overview,body[data-tab=overview] .monthnav,body[data-tab=history] #history,body[data-tab=history] .monthnav,body[data-tab=settings] details.set{display:block}
+ body[data-tab=overview] .hero{display:grid}body[data-tab=overview] .monthnav,body[data-tab=history] .monthnav{display:flex}
+ body[data-tab] header{justify-content:space-between}
+ .grid{gap:0}.hist{margin:0}
+ .panel{border-radius:22px;padding:18px}
+ details.set{background:var(--glass);border:1px solid var(--line);border-radius:22px;padding:4px 18px 18px}
+ details.set summary{pointer-events:none;list-style:none;font-size:22px}
+ details.set summary::-webkit-details-marker{display:none}
+ footer{padding-bottom:16px}
+ .tabbar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+ .tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:500;color:var(--mut);min-height:54px;border-radius:14px;padding:6px 0}
+ .tabbar svg{width:24px;height:24px}
+ .tabbar button[aria-current=page]{color:var(--ink)}
+ .tabbar button[aria-current=page] svg{color:var(--him)}
+ .tabbar .addb svg{width:34px;height:34px;color:#fff;background:linear-gradient(135deg,var(--him),var(--her));border-radius:12px;padding:6px}
+ .tabbar .addb[aria-current=page] svg{color:#fff}
+ .toast{bottom:calc(90px + env(safe-area-inset-bottom))}
+ .tools{width:100%}.tools #q{flex:1 1 100%}.tools #hScope{flex:1}.tools .btn{flex:1;padding:10px 12px;font-size:14px}
+}
 footer{font-size:13px;color:var(--mut);padding:0 0 30px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -367,6 +401,12 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
   <div class="zoom"><span class="mut" aria-hidden="true">−</span><input type="range" id="cropZoom" min="1" max="5" step="0.01" value="1" aria-label="Zoom"><span class="mut" aria-hidden="true">+</span></div>
   <div class="btns"><button class="btn pri" id="cropSave" type="button">Use photo</button><button class="btn" id="cropCancel" type="button">Cancel</button></div>
 </dialog>
+<nav class="tabbar" aria-label="Sections">
+  <button type="button" data-tab="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Overview</button>
+  <button type="button" data-tab="add" class="addb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+  <button type="button" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Entries</button>
+  <button type="button" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><circle cx="16.5" cy="9" r="2.6"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5M15 14.3c2.8-.4 5.3 1.2 6 4.7"/></svg>Us</button>
+</nav>
 <div class="toast" id="toast" role="status"></div>
 <div id="gate" class="gate">
   <div class="gcard">
@@ -521,11 +561,12 @@ function loadForm(id){
   $('formTitle').textContent=e.type==='settle'?'Edit settlement':'Edit expense';$('saveBtn').textContent='Save changes';
   $('cancelBtn').hidden=$('delBtn').hidden=false;
   $('add').classList.add('editing');$('edBar').hidden=false;
+  S.goTab&&S.goTab('add');
   $('add').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
   $('fAmount').focus({preventScroll:true});
 }
 $('fSplit').addEventListener('change',()=>{$('forWrap').hidden=$('fSplit').checked});
-$('cancelBtn').onclick=resetForm;
+$('cancelBtn').onclick=()=>{const was=!!S.editing;resetForm();if(was&&S.goTab)S.goTab('history')};
 
 async function write(id,data){
   if(!S.col)throw {code:'none'};
@@ -557,6 +598,7 @@ $('form').addEventListener('submit',async ev=>{
     toast(old?'Changes saved':'Saved '+money(amount)+' · '+CAT[e.category].n);
     if(e.date.slice(0,7)!==S.month&&!old){S.month=e.date.slice(0,7)}
     resetForm();render();
+    if(old&&S.goTab)S.goTab('history');
   }catch(err){failMsg(err)}
   finally{$('saveBtn').disabled=!S.canWrite}
 });
@@ -788,6 +830,24 @@ $('impGo').onclick=async()=>{
   }
   $('impMsg').textContent=`Imported ${n} of ${pending.length}.`;pending=[];
 };
+
+/* ---------- mobile tabs ---------- */
+const TABS=['overview','add','history','settings'];
+const HASH={overview:'summary',add:'new',history:'entries',settings:'us'},UNHASH=Object.fromEntries(Object.entries(HASH).map(([k,v])=>[v,k]));
+const mobile=matchMedia('(max-width:700px)');
+function setTab(t,push){
+  if(!TABS.includes(t))t='overview';
+  document.body.dataset.tab=t;
+  if(t==='settings')document.querySelector('details.set').open=true;
+  document.querySelectorAll('.tabbar button').forEach(b=>b.dataset.tab===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  if(push&&location.hash!=='#'+HASH[t])history.pushState(null,'','#'+HASH[t]);
+  if(mobile.matches)scrollTo(0,0);
+}
+document.querySelectorAll('.tabbar button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab,true));
+const fromHash=()=>UNHASH[location.hash.slice(1)]||'overview';
+addEventListener('popstate',()=>setTab(fromHash()));
+setTab(fromHash());
+S.goTab=t=>{if(mobile.matches)setTab(t,true)};
 
 /* ---------- boot ---------- */
 applyNames();fillSettings();resetForm();S.loaded=false;render();
