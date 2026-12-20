@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only these two Google accounts can read or write anything.
+    // Replace the two emails with yours and your partner's (lowercase).
+    function isCouple() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['YOUR_EMAIL@gmail.com', 'PARTNER_EMAIL@gmail.com'];
+    }
+    match /{document=**} {
+      allow read, write: if isCouple();
+    }
+  }
+}
