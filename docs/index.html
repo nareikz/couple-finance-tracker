@@ -150,6 +150,26 @@ input[type=date]::-webkit-datetime-edit{padding:0}
 .vseg button.her[aria-pressed=true]{background:var(--her);color:#fff}
 .ovtop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .ovtop h2{margin:0}
+.ovsub{margin:-4px 0 16px}
+.ctype{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
+.ctype button{width:38px;height:38px;border:0;background:none;border-radius:9px;color:var(--mut);display:grid;place-items:center;padding:0}
+.ctype svg{width:20px;height:20px}
+.ctype button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pie.bars{grid-template-columns:minmax(0,1fr)}.pie.bars #donutBox{display:none}
+.pie.bars .rank{gap:14px}.pie.bars .rank li{font-size:16px}.pie.bars .rank .bar{height:14px;border-radius:7px}.pie.bars .rank .bar i{border-radius:7px}
+.tm{position:relative;width:100%;aspect-ratio:16/10;border-radius:14px;overflow:hidden}
+@media(max-width:520px){.tm{aspect-ratio:1/1}}
+.tm button{position:absolute;border:2px solid var(--card);border-radius:10px;color:#fff;text-align:left;padding:8px 10px;display:flex;flex-direction:column;justify-content:flex-start;overflow:hidden;font:inherit;line-height:1.2;transition:opacity .15s;text-shadow:0 1px 2px rgb(0 0 0/.35)}
+.tm button b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.tm button span{font-size:20px;font-weight:700}.tm button small{font-size:12px;opacity:.9}
+.tm.has-sel button:not(.on){opacity:.35}
+.dy{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;align-items:end;height:200px;padding-top:8px}
+.dy button{border:0;background:none;padding:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer;border-radius:4px}
+.dy button .st{display:flex;flex-direction:column-reverse;border-radius:4px 4px 0 0;overflow:hidden}
+.dy button.on{background:var(--line)}
+.dy.has-sel button:not(.on) .st{opacity:.4}
+.dyx{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;font-size:11px;color:var(--mut);text-align:center;margin-top:4px;border-top:1px solid var(--line);padding-top:4px}
+.altcap{min-height:44px;margin:12px 0 0;font-size:15px;text-align:center}
+.altcap b{font-size:20px}
 .pie{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:22px;align-items:center}
 .pie svg{width:100%;height:auto;display:block}
 @media(max-width:520px){.pie{grid-template-columns:minmax(0,1fr)}.pie svg{max-width:220px;margin:0 auto}.fly .r{grid-template-columns:minmax(0,1fr) 6.5em minmax(0,1fr);font-size:13px;gap:5px}}
@@ -399,14 +419,23 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
   <section class="panel" id="overview" aria-labelledby="ovTitle">
     <div class="ovtop">
       <h2 id="ovTitle">Where it went</h2>
+      <div class="ctype" role="group" aria-label="Chart type">
+        <button type="button" data-ct="pie" aria-label="Pie chart" title="Pie chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg></button>
+        <button type="button" data-ct="bars" aria-label="Bar chart" title="Bar chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h11M4 18h6"/></svg></button>
+        <button type="button" data-ct="tree" aria-label="Treemap" title="Treemap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M13 4v16M13 13h8M3 14h10"/></svg></button>
+        <button type="button" data-ct="daily" aria-label="Daily spending" title="Daily spending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20v-6M10 20V8M15 20v-9M20 20V4"/></svg></button>
+      </div>
+    </div>
+    <div class="ovsub">
       <div class="vseg" role="group" aria-label="Whose spending">
         <button data-v="all" aria-pressed="true">Together</button>
         <button data-v="him" class="him" aria-pressed="false" id="vHim">Him</button>
         <button data-v="her" class="her" aria-pressed="false" id="vHer">Her</button>
       </div>
     </div>
-    <div class="pie">
-      <div><svg id="donut" viewBox="0 0 220 220" role="img" aria-label="Spending by category"></svg><p class="hint mut" id="pieHint"></p></div>
+    <div class="alt" id="alt" hidden></div>
+    <div class="pie" id="pieWrap">
+      <div id="donutBox"><svg id="donut" viewBox="0 0 220 220" role="img" aria-label="Spending by category"></svg><p class="hint mut" id="pieHint"></p></div>
       <ul class="rank" id="rank"></ul>
     </div>
     <h3>Who spends on what</h3>
@@ -724,6 +753,26 @@ const mLabel=m=>{const[y,mo]=m.split('-').map(Number);return MONTHS[mo-1]+' '+y}
 $('mPrev').onclick=()=>{S.month=shiftMonth(S.month,-1);render()};
 $('mNext').onclick=()=>{S.month=shiftMonth(S.month,1);render()};
 
+/* ---------- chart type ---------- */
+S.chart=ls.get('ce-chart')||'pie';S.day=null;
+function setChart(t){S.chart=['pie','bars','tree','daily'].includes(t)?t:'pie';ls.set('ce-chart',S.chart);S.sel=null;S.day=null;
+  document.querySelectorAll('.ctype button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ct===S.chart));renderOverview()}
+document.querySelectorAll('.ctype button').forEach(b=>b.onclick=()=>setChart(b.dataset.ct));
+document.querySelectorAll('.ctype button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ct===S.chart));
+$('alt').addEventListener('click',e=>{
+  const t=e.target.closest('[data-k]');if(t){pick(t.dataset.k);return}
+  const d=e.target.closest('[data-d]');if(d){S.day=S.day===d.dataset.d?null:d.dataset.d;renderOverview()}
+});
+function treemap(items,x,y,w,h,out){
+  if(!items.length)return;
+  if(items.length===1){out.push({...items[0],x,y,w,h});return}
+  const tot=items.reduce((a,i)=>a+i.v,0);let acc=0,cut=0;
+  for(;cut<items.length-1;cut++){if(acc+items[cut].v>tot/2&&cut>0)break;acc+=items[cut].v}
+  const A=items.slice(0,cut),B=items.slice(cut),fa=A.reduce((a,i)=>a+i.v,0)/tot;
+  if(w>=h){treemap(A,x,y,w*fa,h,out);treemap(B,x+w*fa,y,w*(1-fa),h,out)}
+  else{treemap(A,x,y,w,h*fa,out);treemap(B,x,y+h*fa,w,h*(1-fa),out)}
+}
+
 /* ---------- pie selection ---------- */
 S.sel=null;
 const pick=k=>{S.sel=S.sel===k?null:k;renderOverview()};
@@ -807,6 +856,37 @@ function renderOverview(){
     $('rank').innerHTML=rows.map(r=>{const p=r.v/tot*100;return `<li data-k="${r.c.k}" tabindex="0" role="button" aria-pressed="${S.sel===r.c.k}"${S.sel===r.c.k?' class="on"':''}><span class="nm"><span class="dot" style="background:${r.c.c}"></span>${esc(r.c.n)}</span><span class="num"><b>${p<1?'<1':Math.round(p)}%</b> <span class="mut">${esc(money(r.v))}</span></span><span class="bar"><i style="width:${p.toFixed(1)}%;background:${r.c.c}"></i></span></li>`}).join('');
   }
   svg.setAttribute('aria-label',rows.length?'Spending by category: '+rows.map(r=>r.c.n+' '+Math.round(r.v/tot*100)+'%').join(', '):'No spending this month');
+
+  /* alternative chart types */
+  $('pieWrap').classList.toggle('bars',S.chart==='bars');
+  const alt=$('alt'),useAlt=S.chart==='tree'||S.chart==='daily';
+  alt.hidden=!useAlt;$('pieWrap').hidden=useAlt;
+  if(S.chart==='tree'){
+    if(!tot){alt.innerHTML=`<p class="empty">Nothing logged for ${esc(mLabel(S.month))} yet.</p>`}
+    else{
+      const out=[];treemap(rows.map(r=>({k:r.c.k,n:r.c.n,c:r.c.c,v:r.v})),0,0,100,100,out);
+      const sr=rows.find(r=>r.c.k===S.sel);
+      alt.innerHTML=`<div class="tm${sr?' has-sel':''}">`+out.map(t=>{const p=t.v/tot*100,nameOk=t.w>=24&&t.h>=20,pctOk=t.w>=12&&t.h>=11,big=t.w>=24&&t.h>=24;
+        return `<button type="button" data-k="${t.k}" class="${S.sel===t.k?'on':''}" style="left:${t.x}%;top:${t.y}%;width:${t.w}%;height:${t.h}%;background:${t.c}" aria-label="${esc(t.n)} ${Math.round(p)}%, ${esc(money(t.v))}">${nameOk?`<b>${esc(t.n)}</b>`:''}${pctOk?`<span>${p<1?'<1':Math.round(p)}%</span>`:''}${big?`<small>${esc(money(t.v))}</small>`:''}</button>`}).join('')+'</div>'+
+        `<p class="altcap">${sr?`<span style="color:${sr.c.c};font-weight:600">${esc(sr.c.n)}</span><br><b>${Math.round(sr.v/tot*100)}%</b> · ${esc(money(sr.v))}`:`<span class="mut">Total ${esc(money(tot))} ${esc(who)} · tap a tile for details</span>`}</p>`;
+    }
+  }else if(S.chart==='daily'){
+    const [yy,mm]=S.month.split('-').map(Number),days=new Date(yy,mm,0).getDate();
+    const per=Array.from({length:days},()=>({}));
+    for(const e of m){const v=val(e);if(v>0){const d=+e.date.slice(8)-1;if(per[d])per[d][e.category]=(per[d][e.category]||0)+v}}
+    const sums=per.map(o=>Object.values(o).reduce((a,b)=>a+b,0)),mx=Math.max(1,...sums);
+    const order=rows.map(r=>r.c.k);
+    const tday=today().slice(0,7)===S.month?+today().slice(8):0;
+    if(S.day&&!sums[+S.day-1])S.day=null;
+    alt.innerHTML=`<div class="dy${S.day?' has-sel':''}">`+per.map((o,i)=>`<button type="button" data-d="${i+1}" class="${S.day==String(i+1)?'on':''}" aria-label="${i+1} ${esc(MONTHS[mm-1])}: ${esc(money(sums[i]))}"><span class="st" style="height:${(sums[i]/mx*100).toFixed(1)}%">${order.filter(k=>o[k]).map(k=>`<i style="display:block;flex:${o[k]} 1 0;background:${(CAT[k]||CAT.other).c}"></i>`).join('')}</span></button>`).join('')+'</div>'+
+      `<div class="dyx">${per.map((_,i)=>`<span style="${i+1===tday?'color:var(--ink);font-weight:700':''}">${(i===0||(i+1)%5===0)?i+1:''}</span>`).join('')}</div>`;
+    const avg=tot/(tday||days);
+    let cap;
+    if(S.day){const o=per[+S.day-1],parts=order.filter(k=>o[k]).map(k=>`<span style="color:${(CAT[k]||CAT.other).c}">●</span> ${esc((CAT[k]||CAT.other).n)} ${esc(money(o[k]))}`);
+      cap=`<b>${esc(money(sums[+S.day-1]))}</b> on ${+S.day} ${esc(MONTHS[mm-1].slice(0,3))}<br><span style="font-size:13px">${parts.join(' · ')}</span>`}
+    else cap=tot?`<span class="mut">About ${esc(money(Math.round(avg)))} a day ${esc(who)} · tap a day for details</span>`:`<span class="mut">Nothing logged for ${esc(mLabel(S.month))} yet.</span>`;
+    alt.innerHTML+=`<p class="altcap">${cap}</p>`;
+  }
 
   /* his vs her by category */
   const hb={},sb={};for(const e of m){hb[e.category]=(hb[e.category]||0)+share(e,'him');sb[e.category]=(sb[e.category]||0)+share(e,'her')}

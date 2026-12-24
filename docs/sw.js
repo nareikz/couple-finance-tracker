@@ -1,6 +1,6 @@
 // Offline support: keeps the app shell on the phone so it opens instantly, even without signal.
 // Your expenses themselves sync through Firebase, which has its own offline cache.
-const CACHE = "our-expenses-v9";
+const CACHE = "our-expenses-v10";
 const SHELL = ["./", "index.html", "firebase.js", "config.js", "manifest.webmanifest", "icon.svg",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
