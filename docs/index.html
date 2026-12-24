@@ -150,7 +150,12 @@ input[type=date]::-webkit-datetime-edit{padding:0}
 .vseg button.her[aria-pressed=true]{background:var(--her);color:#fff}
 .ovtop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .ovtop h2{margin:0}
-.ovsub{margin:-4px 0 16px}
+.ovsub{margin:-4px 0 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.psel{display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:0 6px 0 12px;min-height:44px;color:var(--mut);order:2}
+.psel select{border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--ink);min-height:42px;padding:0 6px;-webkit-appearance:none;appearance:none;cursor:pointer}
+.psel:focus-within{outline:3px solid var(--acc)}
+.prange{font-size:13px;color:var(--mut);margin:-8px 0 12px}
 .ctype{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
 .ctype button{width:38px;height:38px;border:0;background:none;border-radius:9px;color:var(--mut);display:grid;place-items:center;padding:0}
 .ctype svg{width:20px;height:20px}
@@ -423,16 +428,20 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
         <button type="button" data-ct="pie" aria-label="Pie chart" title="Pie chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg></button>
         <button type="button" data-ct="bars" aria-label="Bar chart" title="Bar chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h11M4 18h6"/></svg></button>
         <button type="button" data-ct="tree" aria-label="Treemap" title="Treemap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M13 4v16M13 13h8M3 14h10"/></svg></button>
-        <button type="button" data-ct="daily" aria-label="Daily spending" title="Daily spending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20v-6M10 20V8M15 20v-9M20 20V4"/></svg></button>
+        <button type="button" data-ct="daily" aria-label="Spending over time" title="Over time (daily or monthly)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20v-6M10 20V8M15 20v-9M20 20V4"/></svg></button>
       </div>
     </div>
     <div class="ovsub">
+      <label class="psel"><span class="vh">Period</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><select id="period" aria-label="Period">
+        <option value="month">This month</option><option value="3m">Last 3 months</option><option value="6m">Last 6 months</option><option value="year">This year</option><option value="all">All time</option>
+      </select></label>
       <div class="vseg" role="group" aria-label="Whose spending">
         <button data-v="all" aria-pressed="true">Together</button>
         <button data-v="him" class="him" aria-pressed="false" id="vHim">Him</button>
         <button data-v="her" class="her" aria-pressed="false" id="vHer">Her</button>
       </div>
     </div>
+    <p class="prange" id="prange"></p>
     <div class="alt" id="alt" hidden></div>
     <div class="pie" id="pieWrap">
       <div id="donutBox"><svg id="donut" viewBox="0 0 220 220" role="img" aria-label="Spending by category"></svg><p class="hint mut" id="pieHint"></p></div>
@@ -753,6 +762,24 @@ const mLabel=m=>{const[y,mo]=m.split('-').map(Number);return MONTHS[mo-1]+' '+y}
 $('mPrev').onclick=()=>{S.month=shiftMonth(S.month,-1);render()};
 $('mNext').onclick=()=>{S.month=shiftMonth(S.month,1);render()};
 
+/* ---------- period ---------- */
+S.period=ls.get('ce-period')||'month';
+function periodRange(){
+  const y=S.month.slice(0,4);
+  switch(S.period){
+    case '3m':return[shiftMonth(S.month,-2),S.month];
+    case '6m':return[shiftMonth(S.month,-5),S.month];
+    case 'year':return[y+'-01',y+'-12'];
+    case 'all':{const ms=spend().map(e=>(e.date||'').slice(0,7)).filter(Boolean).sort();return ms.length?[ms[0],ms[ms.length-1]]:[S.month,S.month]}
+    default:return[S.month,S.month];
+  }
+}
+const shortM=m=>MONTHS[+m.slice(5)-1].slice(0,3)+' '+m.slice(0,4);
+function periodLabel(){const[a,b]=periodRange();return a===b?mLabel(a):(a.slice(0,4)===b.slice(0,4)?MONTHS[+a.slice(5)-1].slice(0,3)+' – '+shortM(b):shortM(a)+' – '+shortM(b))}
+function monthsIn(a,b){const out=[];let m=a;while(m<=b&&out.length<240){out.push(m);m=shiftMonth(m,1)}return out}
+$('period').value=S.period;
+$('period').addEventListener('change',()=>{S.period=$('period').value;ls.set('ce-period',S.period);S.sel=null;S.day=null;renderOverview()});
+
 /* ---------- chart type ---------- */
 S.chart=ls.get('ce-chart')||'pie';S.day=null;
 function setChart(t){S.chart=['pie','bars','tree','daily'].includes(t)?t:'pie';ls.set('ce-chart',S.chart);S.sel=null;S.day=null;
@@ -826,7 +853,11 @@ function arc(cx,cy,r,a0,a1){
   return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1-a0>Math.PI?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
 }
 function renderOverview(){
-  const m=spend().filter(e=>inMonth(e,S.month));
+  const[pa,pb]=periodRange(),multi=pa!==pb,pl=periodLabel();
+  const m=spend().filter(e=>{const k=(e.date||'').slice(0,7);return k>=pa&&k<=pb});
+  $('period').options[0].textContent=S.month===today().slice(0,7)?'This month':mLabel(S.month);
+  $('period').options[3].textContent=S.month.slice(0,4)===today().slice(0,4)?'This year':S.month.slice(0,4);
+  $('prange').textContent=multi?pl:'';
   const val=e=>S.view==='all'?e.amount:share(e,S.view);
   const by={};for(const e of m){const v=val(e);if(v>0)by[e.category]=(by[e.category]||0)+v}
   const rows=Object.entries(by).map(([k,v])=>({c:CAT[k]||CAT.other,v})).sort((a,b)=>b.v-a.v);
@@ -836,7 +867,7 @@ function renderOverview(){
   if(!tot){
     S.sel=null;svg.classList.remove('has-sel');$('rank').classList.remove('has-sel');$('pieHint').textContent='';
     svg.innerHTML=`<circle cx="110" cy="110" r="84" fill="none" stroke="var(--line)" stroke-width="30"/><text x="110" y="116" text-anchor="middle" fill="var(--mut)" font-size="15">No spending yet</text>`;
-    $('rank').innerHTML=`<li class="empty" style="display:block">Nothing logged for ${esc(mLabel(S.month))}${S.view==='all'?'':' for '+esc(who)}. Add an expense and it shows up here.</li>`;
+    $('rank').innerHTML=`<li class="empty" style="display:block">Nothing logged for ${esc(pl)}${S.view==='all'?'':' for '+esc(who)}. Add an expense and it shows up here.</li>`;
   }else{
     let a=0,paths='';
     for(const r of rows){
@@ -862,7 +893,7 @@ function renderOverview(){
   const alt=$('alt'),useAlt=S.chart==='tree'||S.chart==='daily';
   alt.hidden=!useAlt;$('pieWrap').hidden=useAlt;
   if(S.chart==='tree'){
-    if(!tot){alt.innerHTML=`<p class="empty">Nothing logged for ${esc(mLabel(S.month))} yet.</p>`}
+    if(!tot){alt.innerHTML=`<p class="empty">Nothing logged for ${esc(pl)} yet.</p>`}
     else{
       const out=[];treemap(rows.map(r=>({k:r.c.k,n:r.c.n,c:r.c.c,v:r.v})),0,0,100,100,out);
       const sr=rows.find(r=>r.c.k===S.sel);
@@ -871,20 +902,28 @@ function renderOverview(){
         `<p class="altcap">${sr?`<span style="color:${sr.c.c};font-weight:600">${esc(sr.c.n)}</span><br><b>${Math.round(sr.v/tot*100)}%</b> · ${esc(money(sr.v))}`:`<span class="mut">Total ${esc(money(tot))} ${esc(who)} · tap a tile for details</span>`}</p>`;
     }
   }else if(S.chart==='daily'){
-    const [yy,mm]=S.month.split('-').map(Number),days=new Date(yy,mm,0).getDate();
-    const per=Array.from({length:days},()=>({}));
-    for(const e of m){const v=val(e);if(v>0){const d=+e.date.slice(8)-1;if(per[d])per[d][e.category]=(per[d][e.category]||0)+v}}
+    const order=rows.map(r=>r.c.k);let buckets,keyOf,tickOf,nowIdx=-1,unit;
+    if(!multi){
+      const [yy,mm]=S.month.split('-').map(Number),days=new Date(yy,mm,0).getDate();unit='day';
+      buckets=Array.from({length:days},(_,i)=>({id:String(i+1),lab:(i+1)+' '+MONTHS[mm-1].slice(0,3),tick:(i===0||(i+1)%5===0)?String(i+1):''}));
+      keyOf=e=>String(+e.date.slice(8));
+      if(today().slice(0,7)===S.month)nowIdx=+today().slice(8)-1;
+    }else{
+      const ms=monthsIn(pa,pb);unit='month';
+      buckets=ms.map((mm,i)=>({id:mm,lab:shortM(mm),tick:ms.length<=12||i%Math.ceil(ms.length/8)===0?MONTHS[+mm.slice(5)-1].slice(0,ms.length>6?1:3):''}));
+      keyOf=e=>e.date.slice(0,7);nowIdx=ms.indexOf(today().slice(0,7));
+    }
+    const idx=Object.fromEntries(buckets.map((b,i)=>[b.id,i])),per=buckets.map(()=>({}));
+    for(const e of m){const v=val(e),i=idx[keyOf(e)];if(v>0&&i!=null)per[i][e.category]=(per[i][e.category]||0)+v}
     const sums=per.map(o=>Object.values(o).reduce((a,b)=>a+b,0)),mx=Math.max(1,...sums);
-    const order=rows.map(r=>r.c.k);
-    const tday=today().slice(0,7)===S.month?+today().slice(8):0;
-    if(S.day&&!sums[+S.day-1])S.day=null;
-    alt.innerHTML=`<div class="dy${S.day?' has-sel':''}">`+per.map((o,i)=>`<button type="button" data-d="${i+1}" class="${S.day==String(i+1)?'on':''}" aria-label="${i+1} ${esc(MONTHS[mm-1])}: ${esc(money(sums[i]))}"><span class="st" style="height:${(sums[i]/mx*100).toFixed(1)}%">${order.filter(k=>o[k]).map(k=>`<i style="display:block;flex:${o[k]} 1 0;background:${(CAT[k]||CAT.other).c}"></i>`).join('')}</span></button>`).join('')+'</div>'+
-      `<div class="dyx">${per.map((_,i)=>`<span style="${i+1===tday?'color:var(--ink);font-weight:700':''}">${(i===0||(i+1)%5===0)?i+1:''}</span>`).join('')}</div>`;
-    const avg=tot/(tday||days);
+    if(S.day!=null&&!(S.day in idx&&sums[idx[S.day]]))S.day=null;
+    alt.innerHTML=`<div class="dy${S.day?' has-sel':''}">`+buckets.map((b,i)=>`<button type="button" data-d="${b.id}" class="${S.day===b.id?'on':''}" aria-label="${esc(b.lab)}: ${esc(money(sums[i]))}"><span class="st" style="height:${(sums[i]/mx*100).toFixed(1)}%">${order.filter(k=>per[i][k]).map(k=>`<i style="display:block;flex:${per[i][k]} 1 0;background:${(CAT[k]||CAT.other).c}"></i>`).join('')}</span></button>`).join('')+'</div>'+
+      `<div class="dyx">${buckets.map((b,i)=>`<span style="${i===nowIdx?'color:var(--ink);font-weight:700':''}">${esc(b.tick)}</span>`).join('')}</div>`;
+    const n=unit==='day'?(nowIdx>=0?nowIdx+1:buckets.length):(nowIdx>=0?nowIdx+1:buckets.length),avg=tot/Math.max(1,n);
     let cap;
-    if(S.day){const o=per[+S.day-1],parts=order.filter(k=>o[k]).map(k=>`<span style="color:${(CAT[k]||CAT.other).c}">●</span> ${esc((CAT[k]||CAT.other).n)} ${esc(money(o[k]))}`);
-      cap=`<b>${esc(money(sums[+S.day-1]))}</b> on ${+S.day} ${esc(MONTHS[mm-1].slice(0,3))}<br><span style="font-size:13px">${parts.join(' · ')}</span>`}
-    else cap=tot?`<span class="mut">About ${esc(money(Math.round(avg)))} a day ${esc(who)} · tap a day for details</span>`:`<span class="mut">Nothing logged for ${esc(mLabel(S.month))} yet.</span>`;
+    if(S.day){const i=idx[S.day],o=per[i],parts=order.filter(k=>o[k]).map(k=>`<span style="color:${(CAT[k]||CAT.other).c}">●</span> ${esc((CAT[k]||CAT.other).n)} ${esc(money(o[k]))}`);
+      cap=`<b>${esc(money(sums[i]))}</b> ${unit==='day'?'on':'in'} ${esc(buckets[i].lab)}<br><span style="font-size:13px">${parts.join(' · ')}</span>`}
+    else cap=tot?`<span class="mut">About ${esc(money(Math.round(avg)))} a ${unit} ${esc(who)} · tap a ${unit==='day'?'day':'month'} for details</span>`:`<span class="mut">Nothing logged for ${esc(pl)} yet.</span>`;
     alt.innerHTML+=`<p class="altcap">${cap}</p>`;
   }
 
