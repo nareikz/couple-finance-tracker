@@ -305,6 +305,7 @@ footer .lnk{font-size:13px;min-height:auto}
 .delta.up{background:light-dark(#fde3e3,#4a1f22);color:light-dark(#c0392b,#ff8a80)}
 .delta.down{background:light-dark(#dff5e7,#173a26);color:light-dark(#1e8449,#7ee2a8)}
 .ttot{font-size:clamp(40px,8vw,56px);font-weight:700;line-height:1;letter-spacing:-.02em}
+.sbl{font-size:12px;font-weight:600;color:var(--mut);margin-bottom:-4px}
 .sbar{display:flex;height:30px;border-radius:999px;overflow:hidden;background:var(--line);gap:3px}
 .sbar i{display:flex;align-items:center;min-width:0;transition:flex-basis .4s;font-style:normal;font-size:12px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap}
 .sbar i.him{background:var(--him);justify-content:flex-start;padding-left:12px}
@@ -318,7 +319,7 @@ footer .lnk{font-size:13px;min-height:auto}
 .sd.her .sdt{text-align:right}
 .sdt b{font-size:14px;font-weight:600}.sd.him b{color:var(--him)}.sd.her b{color:var(--her)}
 .sdt strong{font-size:20px;font-weight:700}
-.sdt small{font-size:12px;color:var(--mut)}
+.sdt small{font-size:12px;color:var(--mut);white-space:nowrap}
 .flow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;margin:4px 0}
 .fp{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:600}
 .fp .av{width:52px;height:52px;font-size:20px;margin:0!important}
@@ -367,10 +368,11 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
     <div class="tcard">
       <div class="tl"><span class="lbl" id="tLbl">Spent together</span><span class="delta" id="tDelta" hidden></span></div>
       <div class="ttot num" id="mTotal">$0</div>
+      <div class="sbl">Who paid</div>
       <div class="sbar" id="shareBar" role="img" aria-label="Share of spending"><i class="him" id="sbHim"><span id="sbHimP"></span></i><i class="her" id="sbHer"><span id="sbHerP"></span></i></div>
       <div class="sides">
-        <div class="sd him"><button class="av him" id="hAv" type="button" aria-label="Change photo">H</button><div class="sdt"><b id="hName">Him</b><strong class="num" id="hShare">$0</strong><small class="num" id="hSub">paid $0</small></div></div>
-        <div class="sd her"><div class="sdt"><b id="sName">Her</b><strong class="num" id="sShare">$0</strong><small class="num" id="sSub">paid $0</small></div><button class="av her" id="sAv" type="button" aria-label="Change photo">H</button></div>
+        <div class="sd him"><button class="av him" id="hAv" type="button" aria-label="Change photo">H</button><div class="sdt"><b id="hName">Him</b><strong class="num" id="hShare">$0</strong><small class="num" id="hSub">share $0</small></div></div>
+        <div class="sd her"><div class="sdt"><b id="sName">Her</b><strong class="num" id="sShare">$0</strong><small class="num" id="sSub">share $0</small></div><button class="av her" id="sAv" type="button" aria-label="Change photo">H</button></div>
       </div>
     </div>
     <div class="bcard">
@@ -843,12 +845,12 @@ function renderHero(){
   $('mTotal').textContent=money(tot);
   const pm=shiftMonth(S.month,-1),prev=spend().filter(e=>inMonth(e,pm)).reduce((a,e)=>a+e.amount,0),dl=$('tDelta');
   if(prev>0&&tot>0){const ch=Math.round((tot-prev)/prev*100);dl.hidden=false;dl.className='delta '+(ch>0?'up':'down');dl.textContent=(ch>0?'▲ ':'▼ ')+Math.abs(ch)+'% vs '+MONTHS[+pm.slice(5)-1].slice(0,3)}else dl.hidden=true;
-  const hpct=tot?Math.round(hs/tot*100):50;
-  $('sbHim').style.flex=`${tot?hs:1} 1 0`;$('sbHer').style.flex=`${tot?ss:1} 1 0`;
-  $('sbHimP').textContent=tot&&hpct>=12?hpct+'%':'';$('sbHerP').textContent=tot&&100-hpct>=12?(100-hpct)+'%':'';
-  $('shareBar').setAttribute('aria-label',tot?`${nm('him')} ${hpct}%, ${nm('her')} ${100-hpct}% of spending`:'No spending yet');
-  $('hShare').textContent=money(hs);$('sShare').textContent=money(ss);
-  $('hSub').textContent='paid '+money(hp);$('sSub').textContent='paid '+money(sp);
+  const paidTot=hp+sp,hpct=paidTot?Math.round(hp/paidTot*100):50;
+  $('sbHim').style.flex=`${paidTot?hp:1} 1 0`;$('sbHer').style.flex=`${paidTot?sp:1} 1 0`;
+  $('sbHimP').textContent=paidTot&&hpct>=12?hpct+'%':'';$('sbHerP').textContent=paidTot&&100-hpct>=12?(100-hpct)+'%':'';
+  $('shareBar').setAttribute('aria-label',paidTot?`${nm('him')} paid ${hpct}%, ${nm('her')} paid ${100-hpct}%`:'No spending yet');
+  $('hShare').textContent=money(hp);$('sShare').textContent=money(sp);
+  $('hSub').textContent='share '+money(hs);$('sSub').textContent='share '+money(ss);
   const b=balance(),btn=$('settleBtn'),card=document.querySelector('.bcard');
   const even=Math.abs(b)<0.01,debtor=b>0?'her':'him',cred=other(debtor);
   const A=even?'him':debtor,B=even?'her':cred;
