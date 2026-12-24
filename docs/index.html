@@ -332,6 +332,8 @@ footer .lnk{font-size:13px;min-height:auto}
 .even .fdash{stroke-dasharray:none;animation:none}
 .even .fhead{display:none}
 .fwhy{font-size:13px;color:var(--mut);margin:0;text-align:center}
+.fparts{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fparts span{background:var(--line);color:var(--ink);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:500}
 .bcard .settle{align-self:stretch;min-height:44px;font-size:15px}
 @media(max-width:640px){.hx{grid-template-columns:minmax(0,1fr);padding:12px;gap:12px}.tcard,.bcard{padding:16px}.sdt strong{font-size:17px}.sd{gap:8px}.sd .av{width:40px;height:40px;font-size:16px}}
 @media(prefers-reduced-motion:reduce){.fdash{animation:none}}
@@ -596,9 +598,10 @@ const toast=(msg,undo)=>{const t=$('toast');t.innerHTML=esc(msg)+(undo?'<button 
 const use=n=>window.claude?.use?window.claude.use(n):Promise.resolve(null);
 
 /* ---------- balance: positive means her owes him ---------- */
-function balance(){
+function balance(filter){
   let b=0;
   for(const e of all()){
+    if(filter&&!filter(e))continue;
     if(e.type==='settle'){b+=e.paidBy==='her'?-e.amount:e.amount;continue}
     const paid=e.paidBy==='him'?e.amount:0;
     b+=paid-share(e,'him');
@@ -864,7 +867,12 @@ function renderHero(){
   if(even){$('fAmt').textContent='All square';$('fCap').textContent='nobody owes anything';$('fWhy').textContent='';btn.hidden=true}
   else{
     $('fAmt').textContent=money(Math.abs(b));$('fCap').textContent='owes';
-    $('fWhy').textContent=`${nm(cred)} has paid ${money(Math.abs(b))} more than their share`;
+    const mb=balance(e=>inMonth(e,S.month)),rest=Math.round((b-mb)*100)/100;
+    const part=(v,label)=>Math.abs(v)<0.01?`${label}: even`:`${label}: ${nm(v>0?'him':'her')} +${money(Math.abs(v))}`;
+    const w=$('fWhy');w.textContent=`${nm(cred)} has paid ${money(Math.abs(b))} more than their share`;
+    const pr=document.createElement('span');pr.className='fparts';
+    for(const t of[part(mb,MONTHS[+S.month.slice(5)-1]),part(rest,'Other months')]){const c=document.createElement('span');c.textContent=t;pr.append(c)}
+    w.append(pr);
     btn.hidden=false;btn.textContent='Settle up';btn.className='settle';
   }
 }
