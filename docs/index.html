@@ -259,6 +259,17 @@ footer .lnk{font-size:13px;min-height:auto}
  .toast{bottom:calc(90px + env(safe-area-inset-bottom))}
  .tools{width:100%}.tools #q,.tools #hScope{flex:1 1 100%}.tools .btn{flex:1 1 0;padding:10px 12px;font-size:14px;white-space:nowrap}
 }
+.btn.tpl{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink);background:var(--him-bg);color:var(--him)}
+.cath{font-size:20px;font-weight:700;margin:28px 0 6px}
+.catEd{display:grid;gap:8px}
+.crow{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.crow input[type=color]{-webkit-appearance:none;appearance:none;width:44px;height:44px;border:2px solid var(--line);border-radius:50%;padding:0;background:none;cursor:pointer;overflow:hidden}
+.crow input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.crow input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+.crow input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
+.crow .ib:disabled{opacity:.3;cursor:not-allowed}
+.crow .warn{grid-column:2/-1;font-size:13px;color:#d23b3b;margin-top:-4px}
+.crow.arm .ib.x{color:#fff;background:#d23b3b;border-color:#d23b3b}
 footer{font-size:13px;color:var(--mut);padding:0 0 30px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -385,6 +396,14 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
   </div>
   <input type="file" id="picFile" accept="image/*" hidden>
   <div class="btns"><button class="btn pri" id="sSave" type="button" style="flex:0 1 auto">Save settings</button></div>
+  <h3 class="cath">Categories</h3>
+  <p class="mut" style="font-size:14px;margin:0 0 12px">Rename them, pick colours, add your own or remove ones you don't use. Tap a colour dot to change it.</p>
+  <div id="catEd" class="catEd"></div>
+  <div class="btns">
+    <button class="btn" id="catAdd" type="button">+ Add category</button>
+    <button class="btn pri" id="catSave" type="button" style="flex:0 1 auto">Save categories</button>
+    <button class="lnk" id="catReset" type="button">Reset to defaults</button>
+  </div>
 </details>
 <footer>Entries are saved for both of you and update live on each device. <span id="who"></span></footer>
 </div>
@@ -397,11 +416,12 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
 
 <dialog id="impDlg">
   <h3>Import from Excel</h3>
-  <p class="mut" style="font-size:14px">In Excel, choose File › Save As › CSV. Columns can be in any order, with headers like Date, Amount, Category, Note, Paid by, Split, For.</p>
+  <p class="mut" style="font-size:14px;margin:0 0 10px">Start from our template: it has the right columns and dropdowns for category, who paid and split. Fill it in, save, and pick the file below. Your own sheet works too, as .xlsx or .csv, with headers like Date, Amount, Category, Note, Paid by, Split, For.</p>
+  <button class="btn tpl" id="tplBtn" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download Excel template</button>
   <label class="f" for="impFmt">Dates in your sheet look like</label>
   <select class="in" id="impFmt"><option value="dmy">31/12/2026 (day first)</option><option value="mdy">12/31/2026 (month first)</option></select>
-  <label class="f" for="impFile">CSV file</label>
-  <input class="in" id="impFile" type="file" accept=".csv,text/csv">
+  <label class="f" for="impFile">Your file (.xlsx or .csv)</label>
+  <input class="in" id="impFile" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
   <p id="impMsg" style="font-size:14px"></p>
   <div class="btns"><button class="btn pri" id="impGo" disabled>Import</button><button class="btn" id="impClose">Close</button></div>
 </dialog>
@@ -432,7 +452,7 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
 
 <script>
 {
-const CATS=[
+const DEFAULT_CATS=[
  {k:'meal',n:'Meals & dining',c:'#e4572e'},
  {k:'groceries',n:'Groceries',c:'#5a9e2f'},
  {k:'housing',n:'Rent & housing',c:'#2e6f9e'},
@@ -447,7 +467,19 @@ const CATS=[
  {k:'subs',n:'Subscriptions',c:'#5f7d8c'},
  {k:'home',n:'Home & household',c:'#b5a900'},
  {k:'other',n:'Other',c:'#9ea3b2'}];
-const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
+let CATS=DEFAULT_CATS.map(c=>({...c})),CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
+const KEY=/^[a-z0-9_]{1,24}$/,HEX=/^#[0-9a-f]{6}$/i;
+function cleanCats(list){
+  const out=[],seen=new Set();
+  for(const c of Array.isArray(list)?list:[]){
+    if(!c||!KEY.test(String(c.k))||seen.has(c.k))continue;
+    const n=String(c.n||'').trim().slice(0,24);if(!n)continue;
+    seen.add(c.k);out.push({k:String(c.k),n,c:HEX.test(String(c.c))?String(c.c):'#9ea3b2'});
+  }
+  if(!out.length)return DEFAULT_CATS.map(c=>({...c}));
+  if(!seen.has('other'))out.push({...DEFAULT_CATS.find(c=>c.k==='other')});
+  return out;
+}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -548,14 +580,20 @@ async function savePic(p,data){
 }
 
 /* ---------- category chips ---------- */
-$('cats').innerHTML=CATS.map((c,i)=>`<label class="chip"><input type="radio" name="cat" value="${c.k}" id="c_${c.k}"${i===0?' checked':''}><span><i style="background:${c.c}"></i>${c.n}</span></label>`).join('');
+function renderChips(){
+  const cur=document.querySelector('input[name=cat]:checked')?.value;
+  $('cats').innerHTML=CATS.map((c,i)=>`<label class="chip"><input type="radio" name="cat" value="${c.k}" id="c_${c.k}"${(cur?c.k===cur:i===0)?' checked':''}><span><i style="background:${c.c}"></i>${esc(c.n)}</span></label>`).join('');
+  if(!document.querySelector('input[name=cat]:checked'))document.querySelector('input[name=cat]').checked=true;
+}
+function applyCats(list){CATS=cleanCats(list);CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));renderChips()}
+renderChips();
 
 /* ---------- form ---------- */
 function resetForm(){
   S.editing=null;
   $('form').reset();
   $('fDate').value=today();
-  $('c_meal').checked=true;
+  document.querySelector('input[name=cat]').checked=true;
   (S.me==='her'?$('pHer'):$('pHim')).checked=true;
   $('fSplit').checked=true;$('forWrap').hidden=true;
   $('formTitle').textContent='Add an expense';$('saveBtn').textContent='Save expense';
@@ -607,7 +645,7 @@ $('form').addEventListener('submit',async ev=>{
   try{
     await write(id,e);
     S.items.set(id,e);
-    toast(old?'Changes saved':'Saved '+money(amount)+' · '+CAT[e.category].n);
+    toast(old?'Changes saved':'Saved '+money(amount)+' · '+(CAT[e.category]||CAT.other).n);
     if(e.date.slice(0,7)!==S.month&&!old){S.month=e.date.slice(0,7)}
     resetForm();render();
     if(old&&S.goTab)S.goTab('history');
@@ -705,9 +743,9 @@ function renderOverview(){
 
   /* his vs her by category */
   const hb={},sb={};for(const e of m){hb[e.category]=(hb[e.category]||0)+share(e,'him');sb[e.category]=(sb[e.category]||0)+share(e,'her')}
-  const ks=CATS.map(c=>c.k).filter(k=>(hb[k]||0)+(sb[k]||0)>0).sort((a,b)=>(hb[b]+sb[b])-(hb[a]+sb[a]));
+  const ks=Object.keys({...hb,...sb}).filter(k=>(hb[k]||0)+(sb[k]||0)>0).sort((a,b)=>(hb[b]+sb[b])-(hb[a]+sb[a]));
   const mx=Math.max(1,...ks.map(k=>Math.max(hb[k],sb[k])));
-  $('fly').innerHTML=ks.length?`<div class="r hd"><span class="l">${esc(nm('him'))}</span><span class="c"></span><span class="rr">${esc(nm('her'))}</span></div>`+ks.map(k=>`<div class="r"><span class="l num"><span class="mut">${hb[k]?esc(money(hb[k])):''}</span><i style="width:${(hb[k]/mx*55).toFixed(1)}%"></i></span><span class="c" title="${esc(CAT[k].n)}">${esc(CAT[k].n)}</span><span class="rr num"><i style="width:${(sb[k]/mx*55).toFixed(1)}%"></i><span class="mut">${sb[k]?esc(money(sb[k])):''}</span></span></div>`).join(''):'<p class="empty">Each of your shares by category appears here.</p>';
+  $('fly').innerHTML=ks.length?`<div class="r hd"><span class="l">${esc(nm('him'))}</span><span class="c"></span><span class="rr">${esc(nm('her'))}</span></div>`+ks.map(k=>`<div class="r"><span class="l num"><span class="mut">${hb[k]?esc(money(hb[k])):''}</span><i style="width:${(hb[k]/mx*55).toFixed(1)}%"></i></span><span class="c" title="${esc((CAT[k]||CAT.other).n)}">${esc((CAT[k]||CAT.other).n)}</span><span class="rr num"><i style="width:${(sb[k]/mx*55).toFixed(1)}%"></i><span class="mut">${sb[k]?esc(money(sb[k])):''}</span></span></div>`).join(''):'<p class="empty">Each of your shares by category appears here.</p>';
 
   /* trend */
   const ms=[...Array(6)].map((_,i)=>shiftMonth(S.month,i-5));
@@ -776,6 +814,102 @@ $('sSave').onclick=async()=>{
   try{if(S.db)await S.db.doc('settings/couple').set(s);S.settings=s;applyNames();render();resetForm();toast('Settings saved')}catch(err){failMsg(err)}
 };
 
+/* ---------- category editor ---------- */
+const PALETTE=['#e4572e','#5a9e2f','#2e6f9e','#6d5fd3','#0aa1b0','#f2a900','#c2185b','#ff7aa2','#9c4dcc','#9a6b4f','#2bb58f','#5f7d8c','#b5a900','#ff8c42','#3d5a80','#e76f51'];
+S.edCats=CATS.map(c=>({...c}));S.catDirty=false;
+const icUp='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+const icDel='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+function renderCatEd(){
+  if(!S.catDirty)S.edCats=CATS.map(c=>({...c}));
+  const used={};for(const e of all())used[e.category]=(used[e.category]||0)+1;
+  $('catEd').innerHTML=S.edCats.map((c,i)=>`<div class="crow" data-i="${i}">
+    <input type="color" value="${c.c}" aria-label="Colour for ${esc(c.n||'new category')}">
+    <input class="in" type="text" value="${esc(c.n)}" maxlength="24" placeholder="Category name" aria-label="Category name">
+    <button class="ib" data-up type="button" aria-label="Move up"${i===0?' disabled':''}>${icUp}</button>
+    <button class="ib x" data-del type="button" aria-label="Remove ${esc(c.n)}"${c.k==='other'?' disabled title="Other is kept for anything uncategorised"':''}>${icDel}</button>
+    ${c.arm?`<span class="warn">${used[c.k]?`${used[c.k]} entr${used[c.k]===1?'y':'ies'} will show as Other. `:''}Tap the bin again to remove.</span>`:''}
+  </div>`).join('');
+  $('catEd').querySelectorAll('.crow').forEach(r=>{if(S.edCats[+r.dataset.i].arm)r.classList.add('arm')});
+}
+const edDirty=()=>{S.catDirty=true};
+$('catEd').addEventListener('input',e=>{
+  const r=e.target.closest('.crow');if(!r)return;const c=S.edCats[+r.dataset.i];edDirty();
+  if(e.target.type==='color')c.c=e.target.value;else c.n=e.target.value;
+});
+$('catEd').addEventListener('click',e=>{
+  const r=e.target.closest('.crow');if(!r)return;const i=+r.dataset.i;
+  if(e.target.closest('[data-up]')&&i>0){[S.edCats[i-1],S.edCats[i]]=[S.edCats[i],S.edCats[i-1]];edDirty();renderCatEd()}
+  else if(e.target.closest('[data-del]')){
+    const c=S.edCats[i];if(c.k==='other')return;
+    if(c.arm){S.edCats.splice(i,1)}else{S.edCats.forEach(x=>delete x.arm);c.arm=true}
+    edDirty();renderCatEd();
+  }
+});
+$('catAdd').onclick=()=>{
+  const usedC=new Set(S.edCats.map(c=>c.c.toLowerCase()));
+  const col=PALETTE.find(p=>!usedC.has(p))||PALETTE[S.edCats.length%PALETTE.length];
+  const oi=S.edCats.findIndex(c=>c.k==='other');
+  S.edCats.splice(oi<0?S.edCats.length:oi,0,{k:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n:'',c:col});
+  edDirty();renderCatEd();
+  const rows=$('catEd').querySelectorAll('.crow');rows[oi<0?rows.length-1:oi]?.querySelector('input[type=text]').focus();
+};
+$('catReset').onclick=()=>{S.edCats=DEFAULT_CATS.map(c=>({...c}));edDirty();renderCatEd();toast('Defaults restored. Tap Save categories to keep them.')};
+$('catSave').onclick=async()=>{
+  const list=S.edCats.map(({k,n,c})=>({k,n:n.trim(),c}));
+  if(list.some(c=>!c.n)){toast('Give every category a name, or remove the empty one');return}
+  const names=list.map(c=>c.n.toLowerCase());
+  if(new Set(names).size!==names.length){toast('Two categories have the same name');return}
+  const next={...S.settings,cats:list};
+  try{if(!S.db)throw {code:'none'};await S.db.doc('settings/couple').set(next);S.settings=next;S.catDirty=false;applyCats(list);renderCatEd();render();toast('Categories saved')}catch(err){failMsg(err)}
+};
+renderCatEd();
+
+/* ---------- Excel template ---------- */
+function crc32(b){let c,t=crc32.t;if(!t){t=crc32.t=[];for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}}c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipStore(files){
+  const enc=new TextEncoder(),parts=[],cent=[];let off=0;
+  for(const[name,text]of files){
+    const nb=enc.encode(name),db=enc.encode(text),crc=crc32(db);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);
+    parts.push(new Uint8Array(h.buffer),nb,db);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,db.length,true);c.setUint32(24,db.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+    cent.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+db.length;
+  }
+  const cs=cent.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cent,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function makeTemplate(){
+  const x=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const col=i=>String.fromCharCode(65+i);
+  const cell=(r,i,v,st)=>typeof v==='number'?`<c r="${col(i)}${r}"${st?` s="${st}"`:''}><v>${v}</v></c>`:`<c r="${col(i)}${r}" t="inlineStr"${st?` s="${st}"`:''}><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  const row=(r,vals,st)=>`<row r="${r}">${vals.map((v,i)=>v===''?'':cell(r,i,v,Array.isArray(st)?st[i]:st)).join('')}</row>`;
+  const serial=d=>Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(1899,11,30))/864e5);
+  const t=new Date(),d=n=>serial(new Date(t.getFullYear(),t.getMonth(),t.getDate()-n));
+  const H=nm('him'),W=nm('her'),cats=CATS.map(c=>c.n),pick=(k,i)=>(CAT[k]||CATS[i%CATS.length]).n;
+  const ex=[[d(2),68.5,pick('meal',0),'Dinner at our favourite ramen place',H,'Yes',''],[d(1),245,pick('groceries',1),'Weekly groceries',W,'Yes',''],[d(0),120,pick('gifts',2),'Birthday present',H,'No',W]];
+  const head=['Date','Amount','Category','Note','Paid by','Split 50/50','For (if not split)'];
+  const sheet1=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="13" customWidth="1"/><col min="2" max="2" width="11" customWidth="1"/><col min="3" max="3" width="20" customWidth="1"/><col min="4" max="4" width="36" customWidth="1"/><col min="5" max="5" width="12" customWidth="1"/><col min="6" max="6" width="12" customWidth="1"/><col min="7" max="7" width="18" customWidth="1"/></cols><sheetData>${row(1,head,1)}${ex.map((r,i)=>row(i+2,r,[2,3,0,0,0,0,0])).join('')}</sheetData><dataValidations count="5"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="C2:C1000"><formula1>Lists!$A$1:$A$${cats.length}</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="E2:E1000 G2:G1000"><formula1>Lists!$B$1:$B$2</formula1></dataValidation><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="F2:F1000"><formula1>"Yes,No"</formula1></dataValidation><dataValidation type="date" operator="greaterThan" allowBlank="1" showErrorMessage="1" errorTitle="Date" error="Enter a date, for example 24/12/2026" sqref="A2:A1000"><formula1>1</formula1></dataValidation><dataValidation type="decimal" operator="greaterThan" allowBlank="1" showErrorMessage="1" errorTitle="Amount" error="Enter an amount above zero" sqref="B2:B1000"><formula1>0</formula1></dataValidation></dataValidations></worksheet>`;
+  const tips=[['How to fill in this template'],[''],['Date','The day you spent it. Type it as 24/12/2026.'],['Amount','A number, no currency sign. Example: 68.50'],['Category','Pick from the dropdown. These match the categories in your app.'],['Note','Optional. What it was.'],['Paid by','Who paid: pick '+H+' or '+W+'.'],['Split 50/50','Yes if you share the cost. No if it was for one person.'],['For (if not split)','Only when Split is No: who the expense was for.'],[''],['Then','Delete the 3 example rows, add yours, save, and choose this file in the app under Entries › Import from Excel.']];
+  const sheet2=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="80" customWidth="1"/></cols><sheetData>${tips.map((r,i)=>row(i+1,r,i===0?4:[5,0])).join('')}</sheetData></worksheet>`;
+  const n=Math.max(cats.length,2);
+  const sheet3=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${Array.from({length:n},(_,i)=>row(i+1,[cats[i]??'',i<2?[H,W][i]:''])).join('')}</sheetData></worksheet>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2B59C3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const R1='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  return zipStore([
+    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R1}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R1}"><sheets><sheet name="Expenses" sheetId="1" r:id="rId1"/><sheet name="How to fill" sheetId="2" r:id="rId2"/><sheet name="Lists" sheetId="3" state="hidden" r:id="rId3"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R1}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R1}/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${R1}/worksheet" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Type="${R1}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml',styles],['xl/worksheets/sheet1.xml',sheet1],['xl/worksheets/sheet2.xml',sheet2],['xl/worksheets/sheet3.xml',sheet3]]);
+}
+$('tplBtn').onclick=async()=>{
+  try{const dl=await use('downloads');const b=makeTemplate();
+    if(dl&&dl.saveBlob){await dl.saveBlob({filename:'our-expenses-template.xlsx',blob:b});return}
+    const url=URL.createObjectURL(b),a=Object.assign(document.createElement('a'),{href:url,download:'our-expenses-template.xlsx'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  }catch(e){toast('Could not create the template')}
+};
+
 /* ---------- CSV export ---------- */
 const csvCell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 $('expBtn').onclick=async()=>{
@@ -805,14 +939,14 @@ function parseDate(s,fmt){
   s=String(s).trim();let m;
   if(m=s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/))return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
   if(m=s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/)){let[a,b,y]=[+m[1],+m[2],+m[3]];if(y<100)y+=2000;const[d,mo]=fmt==='mdy'?[b,a]:[a,b];if(mo>=1&&mo<=12&&d>=1&&d<=31)return y+'-'+pad(mo)+'-'+pad(d)}
-  if(/^\d{5}$/.test(s)){const d=new Date(Date.UTC(1899,11,30)+(+s)*864e5);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
+  if(/^\d{5}(\.\d+)?$/.test(s)){const d=new Date(Date.UTC(1899,11,30)+(+s)*864e5);return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
   return null;
 }
 function matchCat(s){
   s=String(s||'').toLowerCase().trim();if(!s)return'other';
   for(const c of CATS)if(c.k===s||c.n.toLowerCase()===s)return c.k;
   const words={meal:['meal','food','dining','restaurant','lunch','dinner','breakfast','cafe','coffee','eat'],groceries:['grocer','supermarket','market'],housing:['rent','mortgage','housing'],bills:['bill','utilit','electric','water','gas','internet','phone'],transport:['transport','taxi','uber','bus','mrt','mtr','train','fuel','petrol','parking'],travel:['travel','trip','hotel','flight','holiday'],shopping:['shop','cloth','fashion'],dates:['date','movie','fun','entertain','game','concert'],gifts:['gift','present'],pets:['pet','dog','cat','vet'],health:['health','medic','doctor','beauty','gym','pharm'],subs:['subscri','netflix','spotify','membership'],home:['home','household','furniture','clean']};
-  for(const[k,ws]of Object.entries(words))if(ws.some(w=>s.includes(w)))return k;
+  for(const[k,ws]of Object.entries(words))if(CAT[k]&&ws.some(w=>s.includes(w)))return k;
   return'other';
 }
 function matchWho(s){
@@ -822,11 +956,45 @@ function matchWho(s){
   return null;
 }
 let pending=[];
+/* minimal .xlsx reader: unzip with the browser's own inflate, read the first sheet */
+async function readXlsx(file){
+  const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer);
+  let e=buf.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('zip');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={};
+  for(let i=0;i<n;i++){
+    const method=dv.getUint16(p+10,true),size=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(buf.subarray(p+46,p+46+nl));files[name]={method,size,off};p+=46+nl+xl+cl;
+  }
+  const read=async name=>{
+    const f=files[name];if(!f)return null;
+    const start=f.off+30+dv.getUint16(f.off+26,true)+dv.getUint16(f.off+28,true),data=buf.subarray(start,start+f.size);
+    if(f.method===0)return new TextDecoder().decode(data);
+    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  };
+  const xml=t=>new DOMParser().parseFromString(t,'application/xml');
+  let sheet='xl/worksheets/sheet1.xml';
+  try{const wb=xml(await read('xl/workbook.xml')),rels=xml(await read('xl/_rels/workbook.xml.rels'));
+    const rid=wb.getElementsByTagName('sheet')[0].getAttribute('r:id');
+    for(const r of rels.getElementsByTagName('Relationship'))if(r.getAttribute('Id')===rid){const t=r.getAttribute('Target');sheet=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'')}}catch(err){}
+  const ssT=await read('xl/sharedStrings.xml'),ss=ssT?[...xml(ssT).getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join('')):[];
+  const sx=await read(sheet);if(!sx)throw new Error('sheet');
+  const colN=ref=>{let c=0;for(const ch of ref.replace(/\d+/g,''))c=c*26+ch.charCodeAt(0)-64;return c-1};
+  return [...xml(sx).getElementsByTagName('row')].map(row=>{const out=[];
+    for(const c of row.getElementsByTagName('c')){
+      const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent??'';
+      out[colN(c.getAttribute('r')||'A')]=t==='s'?(ss[+v]??''):t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):t==='b'?(v==='1'?'Yes':'No'):v;
+    }
+    return Array.from(out,x=>x??'');
+  }).filter(r=>r.some(v=>String(v).trim()));
+}
 function readImport(){
   const f=$('impFile').files[0];pending=[];$('impGo').disabled=true;
   if(!f){$('impMsg').textContent='';return}
-  f.text().then(t=>{
-    const rows=parseCSV(t);if(rows.length<2){$('impMsg').textContent='That file has no rows to import.';return}
+  const isX=/\.xlsx$/i.test(f.name)||/spreadsheetml/.test(f.type);
+  (isX?readXlsx(f):f.text().then(parseCSV)).catch(()=>null).then(rows=>{
+    if(!rows){$('impMsg').textContent=isX?'Could not read that Excel file. Try saving it again, or save it as CSV.':'Could not read that file.';return}
+    if(rows.length<2){$('impMsg').textContent='That file has no rows to import.';return}
     const h=rows[0].map(x=>x.toLowerCase().trim());
     const col=(...ns)=>h.findIndex(x=>ns.some(n=>x.includes(n)));
     const ci={d:col('date','day'),a:col('amount','cost','price','total','$'),c:col('categ','type'),n:col('note','desc','item','detail','remark'),p:col('paid','payer','who'),s:col('split','share'),f:col('for','allocat','owner')};
@@ -890,7 +1058,7 @@ use('db').then(db=>{
     S.loaded=true;render();
   },err=>{clearTimeout(timer);dbNote('Lost connection to your saved expenses. Reload the page to try again.')});
   db.doc('settings/couple').onSnapshot(snap=>{
-    if(snap.exists){const d=snap.data();S.settings={him:String(d.him||'Him'),her:String(d.her||'Her'),cur:String(d.cur||'$'),himPic:String(d.himPic||''),herPic:String(d.herPic||'')};applyNames();fillSettings();render()}
+    if(snap.exists){const d=snap.data();S.settings={him:String(d.him||'Him'),her:String(d.her||'Her'),cur:String(d.cur||'$'),himPic:String(d.himPic||''),herPic:String(d.herPic||''),cats:Array.isArray(d.cats)?cleanCats(d.cats):null};applyCats(S.settings.cats);if(!S.catDirty)renderCatEd();applyNames();fillSettings();render()}
   },()=>{});
 });
 }
