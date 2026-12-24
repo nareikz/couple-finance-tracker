@@ -13,6 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Expenses">
+<script>try{const t=localStorage.getItem("ce-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>
 /* Bridge: the app asks for "db"/"downloads"; firebase.js answers once you're signed in. */
 (()=>{let ok;const ready=new Promise(r=>ok=r);window.__setBackend=ok;window.claude={use:n=>ready.then(b=>b(n))}})();
@@ -335,6 +336,8 @@ footer .lnk{font-size:13px;min-height:auto}
 @media(prefers-reduced-motion:reduce){.fdash{animation:none}}
 .sst{font-size:13px;font-weight:500;color:var(--mut);margin-left:8px}
 .sst.err{color:#d23b3b}
+span.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
+.thseg{display:flex;width:100%}.thseg button{flex:1}
 footer{font-size:13px;color:var(--mut);padding:0 0 30px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -476,6 +479,9 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
     <div><label class="f" for="sHim">His name</label><input class="in" id="sHim" maxlength="20"></div>
     <div><label class="f" for="sHer">Her name</label><input class="in" id="sHer" maxlength="20"></div>
     <div><label class="f" for="sCur">Currency symbol</label><input class="in" id="sCur" maxlength="4"></div>
+    <div><span class="f" id="thLbl">Appearance on this device</span><div class="vseg thseg" role="group" aria-labelledby="thLbl">
+      <button type="button" data-th="auto" aria-pressed="true">Auto</button><button type="button" data-th="light" aria-pressed="false">Light</button><button type="button" data-th="dark" aria-pressed="false">Dark</button>
+    </div></div>
     <div><label class="f" for="sMe">On this device I am</label><select class="in" id="sMe"><option value="him">Him</option><option value="her">Her</option></select></div>
   </div>
   <div class="photos">
@@ -762,6 +768,20 @@ const mLabel=m=>{const[y,mo]=m.split('-').map(Number);return MONTHS[mo-1]+' '+y}
 $('mPrev').onclick=()=>{S.month=shiftMonth(S.month,-1);render()};
 $('mNext').onclick=()=>{S.month=shiftMonth(S.month,1);render()};
 
+/* ---------- appearance ---------- */
+function setTheme(t,save){
+  if(!['auto','light','dark'].includes(t))t='auto';
+  if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;
+  if(save)ls.set('ce-theme',t);
+  document.querySelectorAll('.thseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t));
+  const dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>{m.removeAttribute('media');m.content=dark?'#121318':'#ffffff'});
+  if(save&&typeof render==='function'){render();status('Saved on this device ✓')}
+}
+document.querySelectorAll('.thseg button').forEach(b=>b.onclick=()=>setTheme(b.dataset.th,true));
+setTheme(ls.get('ce-theme')||'auto');
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if((ls.get('ce-theme')||'auto')==='auto'){setTheme('auto');render()}});
+
 /* ---------- period ---------- */
 S.period=ls.get('ce-period')||'month';
 function periodRange(){
@@ -808,7 +828,7 @@ $('rank').addEventListener('click',e=>{const li=e.target.closest('li[data-k]');i
 $('rank').addEventListener('keydown',e=>{const li=e.target.closest('li[data-k]');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(li.dataset.k);$('rank').querySelector(`li[data-k="${li.dataset.k}"]`)?.focus()}});
 
 /* ---------- view toggle ---------- */
-document.querySelectorAll('.vseg button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;document.querySelectorAll('.vseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderOverview()});
+document.querySelectorAll('.ovsub .vseg button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;document.querySelectorAll('.ovsub .vseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderOverview()});
 
 /* ---------- render ---------- */
 function render(){renderHero();renderOverview();renderList()}
