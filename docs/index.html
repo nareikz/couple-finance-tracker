@@ -154,7 +154,13 @@ input[type=date]::-webkit-datetime-edit{padding:0}
 .pie svg{width:100%;height:auto;display:block}
 @media(max-width:520px){.pie{grid-template-columns:minmax(0,1fr)}.pie svg{max-width:220px;margin:0 auto}.fly .r{grid-template-columns:minmax(0,1fr) 6.5em minmax(0,1fr);font-size:13px;gap:5px}}
 .rank{list-style:none;margin:0;padding:0;display:grid;gap:9px}
-.rank li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:15px}
+.rank li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:15px;cursor:pointer;border-radius:10px;padding:4px 6px;margin:-4px -6px;transition:background .15s,opacity .15s}
+.rank li.on{background:var(--line)}
+.rank.has-sel li:not(.on){opacity:.5}
+#donut .sl{cursor:pointer;transition:stroke-width .15s,opacity .15s}
+#donut.has-sel .sl{opacity:.3}
+#donut.has-sel .sl.on{opacity:1;stroke-width:40}
+.hint{font-size:13px;text-align:center;margin:6px 0 0}
 .rank .nm{display:flex;align-items:center;gap:8px}
 .rank .bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .rank .bar i{display:block;height:100%;border-radius:3px}
@@ -339,7 +345,7 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
       </div>
     </div>
     <div class="pie">
-      <svg id="donut" viewBox="0 0 220 220" role="img" aria-label="Spending by category"></svg>
+      <div><svg id="donut" viewBox="0 0 220 220" role="img" aria-label="Spending by category"></svg><p class="hint mut" id="pieHint"></p></div>
       <ul class="rank" id="rank"></ul>
     </div>
     <h3>Who spends on what</h3>
@@ -633,6 +639,13 @@ const mLabel=m=>{const[y,mo]=m.split('-').map(Number);return MONTHS[mo-1]+' '+y}
 $('mPrev').onclick=()=>{S.month=shiftMonth(S.month,-1);render()};
 $('mNext').onclick=()=>{S.month=shiftMonth(S.month,1);render()};
 
+/* ---------- pie selection ---------- */
+S.sel=null;
+const pick=k=>{S.sel=S.sel===k?null:k;renderOverview()};
+$('donut').addEventListener('click',e=>{const t=e.target.closest('[data-k],[data-clear]');if(!t){if(S.sel){S.sel=null;renderOverview()}return}if(t.dataset.clear){if(S.sel){S.sel=null;renderOverview()}return}pick(t.dataset.k)});
+$('rank').addEventListener('click',e=>{const li=e.target.closest('li[data-k]');if(li)pick(li.dataset.k)});
+$('rank').addEventListener('keydown',e=>{const li=e.target.closest('li[data-k]');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(li.dataset.k);$('rank').querySelector(`li[data-k="${li.dataset.k}"]`)?.focus()}});
+
 /* ---------- view toggle ---------- */
 document.querySelectorAll('.vseg button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;document.querySelectorAll('.vseg button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderOverview()});
 
@@ -667,18 +680,26 @@ function renderOverview(){
   const who=S.view==='all'?'together':nm(S.view);
   const svg=$('donut');
   if(!tot){
+    S.sel=null;svg.classList.remove('has-sel');$('rank').classList.remove('has-sel');$('pieHint').textContent='';
     svg.innerHTML=`<circle cx="110" cy="110" r="84" fill="none" stroke="var(--line)" stroke-width="30"/><text x="110" y="116" text-anchor="middle" fill="var(--mut)" font-size="15">No spending yet</text>`;
     $('rank').innerHTML=`<li class="empty" style="display:block">Nothing logged for ${esc(mLabel(S.month))}${S.view==='all'?'':' for '+esc(who)}. Add an expense and it shows up here.</li>`;
   }else{
     let a=0,paths='';
     for(const r of rows){
       const f=r.v/tot,a1=a+f*Math.PI*2;
-      paths+= f>=0.9999?`<circle cx="110" cy="110" r="84" fill="none" stroke="${r.c.c}" stroke-width="30"><title>${esc(r.c.n)} ${Math.round(f*100)}%</title></circle>`
-        :`<path d="${arc(110,110,84,a,a1-0.012)}" fill="none" stroke="${r.c.c}" stroke-width="30"><title>${esc(r.c.n)} ${Math.round(f*100)}%</title></path>`;
+      const on=S.sel===r.c.k?' on':'';
+      paths+= f>=0.9999?`<circle class="sl${on}" data-k="${r.c.k}" cx="110" cy="110" r="84" fill="none" stroke="${r.c.c}" stroke-width="30"></circle>`
+        :`<path class="sl${on}" data-k="${r.c.k}" d="${arc(110,110,84,a,a1-0.012)}" fill="none" stroke="${r.c.c}" stroke-width="30"></path>`;
       a=a1;
     }
-    svg.innerHTML=paths+`<text x="110" y="106" text-anchor="middle" font-size="26" font-weight="700" fill="var(--ink)">${esc(money(tot))}</text><text x="110" y="130" text-anchor="middle" font-size="14" fill="var(--mut)">${esc(who)}</text>`;
-    $('rank').innerHTML=rows.map(r=>{const p=r.v/tot*100;return `<li><span class="nm"><span class="dot" style="background:${r.c.c}"></span>${esc(r.c.n)}</span><span class="num"><b>${p<1?'<1':Math.round(p)}%</b> <span class="mut">${esc(money(r.v))}</span></span><span class="bar"><i style="width:${p.toFixed(1)}%;background:${r.c.c}"></i></span></li>`}).join('');
+    const sr=rows.find(r=>r.c.k===S.sel);if(!sr)S.sel=null;
+    const pct=v=>{const p=v/tot*100;return p<1?'<1%':Math.round(p)+'%'};
+    const center=sr?`<text x="110" y="88" text-anchor="middle" font-size="13" font-weight="600" fill="${sr.c.c}">${esc(sr.c.n)}</text><text x="110" y="120" text-anchor="middle" font-size="32" font-weight="700" fill="var(--ink)">${pct(sr.v)}</text><text x="110" y="142" text-anchor="middle" font-size="15" fill="var(--mut)">${esc(money(sr.v))}</text>`
+      :`<text x="110" y="106" text-anchor="middle" font-size="26" font-weight="700" fill="var(--ink)">${esc(money(tot))}</text><text x="110" y="130" text-anchor="middle" font-size="14" fill="var(--mut)">${esc(who)}</text>`;
+    svg.innerHTML=`<circle cx="110" cy="110" r="68" fill="transparent" data-clear="1"/>`+paths+center;
+    svg.classList.toggle('has-sel',!!sr);$('rank').classList.toggle('has-sel',!!sr);
+    $('pieHint').textContent=sr?'Tap again to see the total':'Tap a slice or a category for details';
+    $('rank').innerHTML=rows.map(r=>{const p=r.v/tot*100;return `<li data-k="${r.c.k}" tabindex="0" role="button" aria-pressed="${S.sel===r.c.k}"${S.sel===r.c.k?' class="on"':''}><span class="nm"><span class="dot" style="background:${r.c.c}"></span>${esc(r.c.n)}</span><span class="num"><b>${p<1?'<1':Math.round(p)}%</b> <span class="mut">${esc(money(r.v))}</span></span><span class="bar"><i style="width:${p.toFixed(1)}%;background:${r.c.c}"></i></span></li>`}).join('');
   }
   svg.setAttribute('aria-label',rows.length?'Spending by category: '+rows.map(r=>r.c.n+' '+Math.round(r.v/tot*100)+'%').join(', '):'No spending this month');
 
