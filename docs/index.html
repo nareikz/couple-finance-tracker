@@ -341,6 +341,26 @@ footer .lnk{font-size:13px;min-height:auto}
 .sst.err{color:#d23b3b}
 span.f{display:block;font-size:14px;color:var(--mut);margin:12px 0 6px}
 .thseg{display:flex;width:100%}.thseg button{flex:1}
+.greet{margin:-4px 0 12px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.greet svg{width:22px;height:22px;flex:none}
+#decor{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+#decor i{position:absolute;top:-24px;display:block;animation:fall linear infinite;will-change:transform}
+@keyframes fall{0%{transform:translate3d(0,-30px,0) rotate(0)}100%{transform:translate3d(var(--dx,20px),105vh,0) rotate(var(--rot,0deg))}}
+#decor .snow{border-radius:50%;background:light-dark(#b9d4f5,#fff);opacity:.85;box-shadow:0 0 4px light-dark(rgb(120 160 220/.6),rgb(255 255 255/.6))}
+#decor .conf{border-radius:2px}
+#decor .petal{border-radius:70% 0 70% 0;background:#ff9fbf;opacity:.85}
+#decor .heart{background:none}
+#decor .heart::before{content:"";display:block;width:100%;height:100%;background:#ff5c8a;clip-path:path('M7 12 C3 9 0 7 0 4 A3.5 3.5 0 0 1 7 2.5 A3.5 3.5 0 0 1 14 4 C14 7 11 9 7 12Z');opacity:.75}
+.garland{position:absolute;left:0;right:0;top:-6px;height:34px;z-index:2;pointer-events:none}
+.garland svg{width:100%;height:100%;display:block}
+.garland circle{animation:blink 1.6s ease-in-out infinite}
+.garland circle:nth-of-type(2n){animation-delay:.8s}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+.fest-xmas .av{position:relative}
+.fest-xmas .sd .av::before,.fest-xmas .fp .av::before,.fest-xmas .duo .av::before{content:"";position:absolute;width:72%;height:72%;top:-44%;left:-14%;transform:rotate(-22deg);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M10 46 C18 24 34 8 52 14 C46 22 48 34 50 44 Z' fill='%23d62828'/%3E%3Crect x='6' y='42' width='48' height='12' rx='6' fill='%23fff'/%3E%3Ccircle cx='54' cy='14' r='7' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none;z-index:2}
+.lantern{position:absolute;top:0;width:34px;z-index:2;pointer-events:none;transform-origin:top center;animation:sway 3s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@media(prefers-reduced-motion:reduce){#decor{display:none}.garland circle,.lantern{animation:none}}
 footer{font-size:13px;color:var(--mut);padding:0 0 30px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -361,6 +381,8 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
   </div>
 </header>
 
+<p class="greet" id="greet" hidden></p>
+<div id="decor" aria-hidden="true"></div>
 <section class="hero" aria-label="This month for the two of you">
   <div class="art" aria-hidden="true">
     <svg class="rib" viewBox="0 0 1000 200" preserveAspectRatio="none"><path d="M-10 170 C180 40 330 40 500 100 S820 170 1010 30" fill="none" stroke="var(--him)" stroke-opacity=".35" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M-10 30 C180 160 330 160 500 100 S820 30 1010 170" fill="none" stroke="var(--her)" stroke-opacity=".35" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M-10 120 C250 60 400 190 620 120 S900 40 1010 90" fill="none" stroke="#ffc93c" stroke-opacity=".55" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
@@ -485,6 +507,9 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
     <div><label class="f" for="sCur">Currency symbol</label><input class="in" id="sCur" maxlength="4"></div>
     <div><span class="f" id="thLbl">Appearance on this device</span><div class="vseg thseg" role="group" aria-labelledby="thLbl">
       <button type="button" data-th="auto" aria-pressed="true">Auto</button><button type="button" data-th="light" aria-pressed="false">Light</button><button type="button" data-th="dark" aria-pressed="false">Dark</button>
+    </div></div>
+    <div><span class="f" id="fsLbl">Festive decorations</span><div class="vseg thseg fsseg" role="group" aria-labelledby="fsLbl">
+      <button type="button" data-fs="auto" aria-pressed="true">On holidays</button><button type="button" data-fs="off" aria-pressed="false">Off</button>
     </div></div>
     <div><label class="f" for="sMe">On this device I am</label><select class="in" id="sMe"><option value="him">Him</option><option value="her">Her</option></select></div>
   </div>
@@ -611,6 +636,7 @@ function balance(filter){
 
 /* ---------- names everywhere ---------- */
 function applyNames(){
+  if(S.festCfg&&$('greet')){const t=$('greet').lastChild;if(t&&t.nodeType===3)t.textContent=`${S.festCfg.greet}, ${nm('him')} & ${nm('her')}`}
   const h=nm('him'),s=nm('her');
   for(const id of['hName','pHimL','oHimL','vHim'])$(id).textContent=h;
   for(const id of['sName','pHerL','oHerL','vHer'])$(id).textContent=s;
@@ -772,6 +798,58 @@ function shiftMonth(m,d){let[y,mo]=m.split('-').map(Number);mo+=d;while(mo<1){mo
 const mLabel=m=>{const[y,mo]=m.split('-').map(Number);return MONTHS[mo-1]+' '+y};
 $('mPrev').onclick=()=>{S.month=shiftMonth(S.month,-1);render()};
 $('mNext').onclick=()=>{S.month=shiftMonth(S.month,1);render()};
+
+/* ---------- festive decorations ---------- */
+const LNY={2027:'02-06',2028:'01-26',2029:'02-13',2030:'02-03',2031:'01-23',2032:'02-11'};
+function festival(d=new Date()){
+  const m=d.getMonth()+1,day=d.getDate(),y=d.getFullYear();
+  if(m===12&&day<=26)return'xmas';
+  if((m===12&&day===31)||(m===1&&day<=2))return'newyear';
+  if(m===2&&day>=12&&day<=14)return'valentine';
+  const l=LNY[y];if(l){const t=new Date(y,+l.slice(0,2)-1,+l.slice(3)),diff=Math.round((d-t)/864e5);if(diff>=-1&&diff<=7)return'lny'}
+  return null;
+}
+const FEST={
+  xmas:{greet:'Merry Christmas',icon:'<svg viewBox="0 0 24 24"><path d="M12 2l3 5h-2l3 5h-2l4 6H6l4-6H8l3-5H9z" fill="#2e8b57"/><rect x="10.5" y="18" width="3" height="4" fill="#8b5a2b"/><circle cx="12" cy="2.5" r="1.6" fill="#f2c94c"/></svg>',
+    part:'snow',n:26,doodles:[['M12 2l3 5h-2l3 5h-2l4 6H6l4-6H8l3-5H9zM10.5 18h3v4h-3z','#2e8b57','24%','10%','42px','-6deg'],['M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z','#e0a800','46%','4%','22px','8deg'],['M12 6a7 7 0 1 0 .01 0zM10 3h4v3h-4z','#d62828','66%','12%','30px','10deg'],['M12 2v20M3 7l18 10M3 17l18-10','#7fb3ff','36%','62%','30px','0deg'],['M4 10h16v10H4zM3 7h18v3H3zM12 7v13','#d62828','70%','62%','32px','-8deg']],garland:true},
+  newyear:{greet:'Happy New Year',icon:'<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z" fill="#f2c94c"/></svg>',part:'conf',n:30},
+  valentine:{greet:"Happy Valentine's Day",icon:'<svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z" fill="#ff5c8a"/></svg>',part:'heart',n:18},
+  lny:{greet:'Happy Lunar New Year',icon:'<svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="7" ry="8" fill="#d62828"/><rect x="9" y="3" width="6" height="2.5" fill="#f2c94c"/><rect x="9" y="20.5" width="6" height="2" fill="#f2c94c"/></svg>',part:'petal',n:18,lanterns:true}
+};
+function applyFestival(){
+  const pref=ls.get('ce-fest')||'auto';
+  document.querySelectorAll('.fsseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fs===pref));
+  const f=pref==='off'?null:festival(),cfg=f&&FEST[f];
+  document.body.classList.remove('fest-xmas','fest-newyear','fest-valentine','fest-lny');
+  const dec=$('decor'),hero=document.querySelector('.hero');
+  dec.innerHTML='';hero.querySelectorAll('.garland,.lantern,.dd.fest').forEach(e=>e.remove());
+  hero.querySelectorAll('.art .dd:not(.fest)').forEach(e=>e.style.display=cfg?.doodles?'none':'');
+  const g=$('greet');
+  S.festCfg=cfg||null;
+  if(!cfg){g.hidden=true;return}
+  document.body.classList.add('fest-'+f);
+  g.hidden=false;g.innerHTML=cfg.icon;g.append(document.createTextNode(`${cfg.greet}, ${nm('him')} & ${nm('her')}`));
+  const confC=['#ff5c8a','#f2c94c','#6f97ff','#2bb58f','#ff8c42','#b388ff'];
+  let h='';
+  for(let i=0;i<cfg.n;i++){
+    const sz=cfg.part==='snow'?4+Math.random()*6:cfg.part==='conf'?6+Math.random()*5:10+Math.random()*8;
+    const st=`left:${(Math.random()*100).toFixed(1)}%;width:${sz.toFixed(1)}px;height:${(cfg.part==='conf'?sz*.5:sz).toFixed(1)}px;animation-duration:${(7+Math.random()*9).toFixed(1)}s;animation-delay:-${(Math.random()*16).toFixed(1)}s;--dx:${(Math.random()*80-40).toFixed(0)}px;--rot:${(Math.random()*720-360).toFixed(0)}deg;${cfg.part==='conf'?`background:${confC[i%confC.length]};`:''}`;
+    h+=`<i class="${cfg.part}" style="${st}"></i>`;
+  }
+  dec.innerHTML=h;
+  const art=hero.querySelector('.art');
+  for(const[d,c,l,t,sz,r]of cfg.doodles||[])art.insertAdjacentHTML('beforeend',`<svg class="dd fest" style="left:${l};top:${t};--s:${sz};--r:${r};color:${c};opacity:.8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`);
+  if(cfg.garland){
+    const cols=['#ff4d4d','#ffd23f','#3ddc84','#4da3ff','#ff7ae0'];let bulbs='';
+    for(let i=0;i<24;i++){const x=(i+.5)*(1000/24),y=8+Math.sin(i/24*Math.PI*6)*6+6;bulbs+=`<circle cx="${x.toFixed(0)}" cy="${(y+6).toFixed(1)}" r="5.5" fill="${cols[i%cols.length]}"/>`}
+    hero.insertAdjacentHTML('afterbegin',`<div class="garland"><svg viewBox="0 0 1000 34" preserveAspectRatio="none"><path d="${Array.from({length:61},(_,i)=>(i?'L':'M')+(i*1000/60).toFixed(0)+' '+(8+Math.sin(i/60*Math.PI*6)*6+6).toFixed(1)).join(' ')}" fill="none" stroke="#2e5e3e" stroke-width="2"/>${bulbs}</svg></div>`);
+  }
+  if(cfg.lanterns){
+    const L='<svg class="lantern" style="POS" viewBox="0 0 34 70"><path d="M17 0v12" stroke="#b8860b" stroke-width="1.5"/><rect x="10" y="12" width="14" height="4" rx="1" fill="#f2c94c"/><ellipse cx="17" cy="32" rx="15" ry="17" fill="#d62828"/><path d="M17 15v34M9 18q-4 14 0 28M25 18q4 14 0 28" stroke="#a11" stroke-width="1" fill="none"/><rect x="10" y="48" width="14" height="4" rx="1" fill="#f2c94c"/><path d="M17 52v14" stroke="#f2c94c" stroke-width="2"/></svg>';
+    hero.insertAdjacentHTML('afterbegin',L.replace('POS','left:14px')+L.replace('POS','right:14px;animation-delay:-1.5s'));
+  }
+}
+document.querySelectorAll('.fsseg button').forEach(b=>b.onclick=()=>{ls.set('ce-fest',b.dataset.fs);applyFestival();status('Saved on this device ✓')});
 
 /* ---------- appearance ---------- */
 function setTheme(t,save){
@@ -1285,7 +1363,7 @@ setTab(fromHash());
 S.goTab=t=>{if(mobile.matches)setTab(t,true)};
 
 /* ---------- boot ---------- */
-applyNames();fillSettings();resetForm();S.loaded=false;render();
+applyNames();fillSettings();resetForm();S.loaded=false;render();applyFestival();
 $('saveBtn').disabled=true;dbNote('Connecting…');
 const timer=setTimeout(()=>dbNote('Still connecting to your saved expenses. What you see may be out of date.'),10000);
 use('db').then(db=>{
