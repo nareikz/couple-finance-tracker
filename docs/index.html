@@ -308,6 +308,8 @@ footer .lnk{font-size:13px;min-height:auto}
 .bcard .settle{align-self:stretch;min-height:44px;font-size:15px}
 @media(max-width:640px){.hx{grid-template-columns:minmax(0,1fr);padding:12px;gap:12px}.tcard,.bcard{padding:16px}.sdt strong{font-size:17px}.sd{gap:8px}.sd .av{width:40px;height:40px;font-size:16px}}
 @media(prefers-reduced-motion:reduce){.fdash{animation:none}}
+.sst{font-size:13px;font-weight:500;color:var(--mut);margin-left:8px}
+.sst.err{color:#d23b3b}
 footer{font-size:13px;color:var(--mut);padding:0 0 30px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -431,7 +433,7 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
 </section>
 
 <details class="set">
-  <summary>Settings</summary>
+  <summary>Settings <span class="sst" id="setStatus" role="status"></span></summary>
   <div class="sgrid">
     <div><label class="f" for="sHim">His name</label><input class="in" id="sHim" maxlength="20"></div>
     <div><label class="f" for="sHer">Her name</label><input class="in" id="sHer" maxlength="20"></div>
@@ -443,13 +445,11 @@ footer{font-size:13px;color:var(--mut);padding:0 0 30px}
     <div><span class="av her" id="pvHer">H</span><button class="btn" type="button" id="phHer">Change photo</button><button class="lnk" type="button" id="rmHer">Remove</button></div>
   </div>
   <input type="file" id="picFile" accept="image/*" hidden>
-  <div class="btns"><button class="btn pri" id="sSave" type="button" style="flex:0 1 auto">Save settings</button></div>
   <h3 class="cath">Categories</h3>
-  <p class="mut" style="font-size:14px;margin:0 0 12px">Rename them, pick colours, add your own or remove ones you don't use. Tap a colour dot to change it.</p>
+  <p class="mut" style="font-size:14px;margin:0 0 12px">Rename them, pick colours, add your own or remove ones you don't use. Tap a colour dot to change it. Changes save automatically.</p>
   <div id="catEd" class="catEd"></div>
   <div class="btns">
     <button class="btn" id="catAdd" type="button">+ Add category</button>
-    <button class="btn pri" id="catSave" type="button" style="flex:0 1 auto">Save categories</button>
     <button class="lnk" id="catReset" type="button">Reset to defaults</button>
   </div>
 </details>
@@ -623,8 +623,7 @@ $('cropSave').onclick=()=>{
 };
 
 async function savePic(p,data){
-  const next={...S.settings,[p+'Pic']:data||''};
-  try{if(!S.db)throw {code:'none'};await S.db.doc('settings/couple').set(next);S.settings=next;applyNames();toast(data?'Photo updated':'Photo removed')}catch(err){failMsg(err)}
+  await saveSettings({[p+'Pic']:data||''});applyNames();toast(data?'Photo updated':'Photo removed');
 }
 
 /* ---------- category chips ---------- */
@@ -875,19 +874,36 @@ $('settleYes').onclick=async()=>{
 };
 
 /* ---------- settings ---------- */
-function fillSettings(){$('sHim').value=nm('him');$('sHer').value=nm('her');$('sCur').value=S.settings.cur;$('sMe').value=S.me}
-$('sSave').onclick=async()=>{
-  S.me=$('sMe').value;ls.set('ce-me',S.me);
-  const s={...S.settings,him:$('sHim').value.trim()||'Him',her:$('sHer').value.trim()||'Her',cur:$('sCur').value.trim()||'$'};
-  try{if(S.db)await S.db.doc('settings/couple').set(s);S.settings=s;applyNames();render();resetForm();toast('Settings saved')}catch(err){failMsg(err)}
-};
+function fillSettings(){
+  const set=(id,v)=>{if(document.activeElement!==$(id)&&!S.typing?.[id])$(id).value=v};
+  set('sHim',nm('him'));set('sHer',nm('her'));set('sCur',S.settings.cur);$('sMe').value=S.me;
+}
+/* autosave: one write at a time, always the newest settings */
+let saving=null,again=false;
+function status(t,err){const e=$('setStatus');e.textContent=t;e.classList.toggle('err',!!err);clearTimeout(status.t);if(t&&!err&&t!=='Saving…')status.t=setTimeout(()=>e.textContent='',2500)}
+async function saveSettings(patch){
+  S.settings={...S.settings,...patch};
+  if(saving){again=true;return}
+  status('Saving…');
+  do{again=false;
+    try{if(!S.db)throw {code:'none'};saving=S.db.doc('settings/couple').set({...S.settings});await saving;status('Saved ✓')}
+    catch(err){status('Not saved',true);failMsg(err);again=false}
+  }while(again);
+  saving=null;
+}
+const debounce=(f,ms)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f(...a),ms)}};
+S.typing={};
+const saveNames=debounce(()=>{S.typing={};saveSettings({him:$('sHim').value.trim()||'Him',her:$('sHer').value.trim()||'Her',cur:$('sCur').value.trim()||'$'});applyNames();render()},700);
+for(const id of['sHim','sHer','sCur']){$(id).addEventListener('input',()=>{S.typing[id]=1;saveNames()});$(id).addEventListener('blur',()=>{if(S.typing[id])saveNames()})}
+$('sMe').addEventListener('change',()=>{S.me=$('sMe').value;ls.set('ce-me',S.me);if(!S.editing)resetForm();status('Saved on this device ✓')});
 
 /* ---------- category editor ---------- */
 const PALETTE=['#e4572e','#5a9e2f','#2e6f9e','#6d5fd3','#0aa1b0','#f2a900','#c2185b','#ff7aa2','#9c4dcc','#9a6b4f','#2bb58f','#5f7d8c','#b5a900','#ff8c42','#3d5a80','#e76f51'];
 S.edCats=CATS.map(c=>({...c}));S.catDirty=false;
 const icUp='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
 const icDel='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
-function renderCatEd(){
+function renderCatEd(force){
+  if(!force&&$('catEd').contains(document.activeElement))return;
   if(!S.catDirty)S.edCats=CATS.map(c=>({...c}));
   const used={};for(const e of all())used[e.category]=(used[e.category]||0)+1;
   $('catEd').innerHTML=S.edCats.map((c,i)=>`<div class="crow" data-i="${i}">
@@ -899,18 +915,28 @@ function renderCatEd(){
   </div>`).join('');
   $('catEd').querySelectorAll('.crow').forEach(r=>{if(S.edCats[+r.dataset.i].arm)r.classList.add('arm')});
 }
+function saveCats(){
+  const list=S.edCats.map(({k,n,c})=>({k,n:n.trim(),c})).filter(c=>c.n);
+  const names=list.map(c=>c.n.toLowerCase());
+  if(new Set(names).size!==names.length){status('Two categories have the same name',true);return}
+  S.catDirty=S.edCats.some(c=>!c.n.trim());
+  applyCats(list);render();saveSettings({cats:list});
+}
+const saveCatsSoon=debounce(saveCats,600);
 const edDirty=()=>{S.catDirty=true};
 $('catEd').addEventListener('input',e=>{
   const r=e.target.closest('.crow');if(!r)return;const c=S.edCats[+r.dataset.i];edDirty();
   if(e.target.type==='color')c.c=e.target.value;else c.n=e.target.value;
+  saveCatsSoon();
 });
+$('catEd').addEventListener('focusout',()=>setTimeout(()=>{if(!$('catEd').contains(document.activeElement))renderCatEd()},0));
 $('catEd').addEventListener('click',e=>{
   const r=e.target.closest('.crow');if(!r)return;const i=+r.dataset.i;
-  if(e.target.closest('[data-up]')&&i>0){[S.edCats[i-1],S.edCats[i]]=[S.edCats[i],S.edCats[i-1]];edDirty();renderCatEd()}
+  if(e.target.closest('[data-up]')&&i>0){[S.edCats[i-1],S.edCats[i]]=[S.edCats[i],S.edCats[i-1]];edDirty();saveCats();renderCatEd(true)}
   else if(e.target.closest('[data-del]')){
     const c=S.edCats[i];if(c.k==='other')return;
-    if(c.arm){S.edCats.splice(i,1)}else{S.edCats.forEach(x=>delete x.arm);c.arm=true}
-    edDirty();renderCatEd();
+    if(c.arm){S.edCats.splice(i,1);edDirty();saveCats()}else{S.edCats.forEach(x=>delete x.arm);c.arm=true;edDirty()}
+    renderCatEd(true);
   }
 });
 $('catAdd').onclick=()=>{
@@ -918,17 +944,14 @@ $('catAdd').onclick=()=>{
   const col=PALETTE.find(p=>!usedC.has(p))||PALETTE[S.edCats.length%PALETTE.length];
   const oi=S.edCats.findIndex(c=>c.k==='other');
   S.edCats.splice(oi<0?S.edCats.length:oi,0,{k:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),n:'',c:col});
-  edDirty();renderCatEd();
+  edDirty();renderCatEd(true);
   const rows=$('catEd').querySelectorAll('.crow');rows[oi<0?rows.length-1:oi]?.querySelector('input[type=text]').focus();
 };
-$('catReset').onclick=()=>{S.edCats=DEFAULT_CATS.map(c=>({...c}));edDirty();renderCatEd();toast('Defaults restored. Tap Save categories to keep them.')};
-$('catSave').onclick=async()=>{
-  const list=S.edCats.map(({k,n,c})=>({k,n:n.trim(),c}));
-  if(list.some(c=>!c.n)){toast('Give every category a name, or remove the empty one');return}
-  const names=list.map(c=>c.n.toLowerCase());
-  if(new Set(names).size!==names.length){toast('Two categories have the same name');return}
-  const next={...S.settings,cats:list};
-  try{if(!S.db)throw {code:'none'};await S.db.doc('settings/couple').set(next);S.settings=next;S.catDirty=false;applyCats(list);renderCatEd();render();toast('Categories saved')}catch(err){failMsg(err)}
+$('catReset').onclick=()=>{
+  const b=$('catReset');
+  if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to reset all categories';setTimeout(()=>{delete b.dataset.arm;b.textContent='Reset to defaults'},4000);return}
+  delete b.dataset.arm;b.textContent='Reset to defaults';
+  S.edCats=DEFAULT_CATS.map(c=>({...c}));edDirty();saveCats();renderCatEd(true);
 };
 renderCatEd();
 
